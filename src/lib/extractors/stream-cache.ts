@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { getYtDlpBinary } from "./ytdlp";
+import { getYtDlpBinary, getYtDlpRuntimeArgs } from "./ytdlp";
 
 const execFileAsync = promisify(execFile);
 const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
@@ -56,6 +56,7 @@ export async function getCachedOrResolveStreamUrls(
       const { stdout } = await execFileAsync(
         getYtDlpBinary(),
         [
+          ...getYtDlpRuntimeArgs(),
           "--no-warnings",
           "--no-playlist",
           "--geo-bypass",

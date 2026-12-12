@@ -7,7 +7,7 @@ import {
   ShortsGenerationResult,
 } from "@/lib/types";
 import { prewarmYouTubeStreamUrls } from "./stream-cache";
-import { getYtDlpBinary } from "./ytdlp";
+import { getYtDlpBinary, getYtDlpRuntimeArgs } from "./ytdlp";
 
 const execFileAsync = promisify(execFile);
 
@@ -303,6 +303,7 @@ async function fetchYouTubeMetadataViaYtDlp(
     const res = await execFileAsync(
       binary,
       [
+        ...getYtDlpRuntimeArgs(),
         "--dump-single-json",
         "--no-warnings",
         "--no-playlist",

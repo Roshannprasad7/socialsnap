@@ -34,6 +34,19 @@ export function getYtDlpBinary(): string {
   return process.env.YTDLP_PATH || "yt-dlp";
 }
 
+/** Shared yt-dlp options for current YouTube clients and optional owner-provided cookies.
+ * Cookies must be supplied as a server-side Netscape-format file; never accept them from clients.
+ */
+export function getYtDlpRuntimeArgs(): string[] {
+  const args: string[] = [];
+  const jsRuntime = process.env.YTDLP_JS_RUNTIME;
+  const cookiesFile = process.env.YOUTUBE_COOKIES_FILE;
+
+  if (jsRuntime) args.push("--js-runtimes", jsRuntime);
+  if (cookiesFile) args.push("--cookies", cookiesFile);
+  return args;
+}
+
 function formatQualityLabel(res: number): string {
   if (res >= 4320) return "8K (4320p)";
   if (res >= 2160) return "4K (2160p)";
@@ -150,6 +163,7 @@ export async function extractWithYtDlp(
 ): Promise<ExtractionResult> {
   const binary = getYtDlpBinary();
   const args = [
+    ...getYtDlpRuntimeArgs(),
     "--dump-single-json",
     "--no-warnings",
     "--no-playlist",

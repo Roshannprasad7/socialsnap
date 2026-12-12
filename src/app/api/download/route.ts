@@ -14,7 +14,7 @@ import {
   fetchMegaFileDownloadInfo,
   parseMegaUrl,
 } from "@/lib/extractors/cloud";
-import { getYtDlpBinary } from "@/lib/extractors/ytdlp";
+import { getYtDlpBinary, getYtDlpRuntimeArgs } from "@/lib/extractors/ytdlp";
 import { buildContentDisposition } from "@/lib/format-utils";
 import { PlatformId } from "@/lib/types";
 import { validateAndDetectUrl } from "@/lib/url-validator";
@@ -86,6 +86,7 @@ async function handleYtDlpDownload(
   const binary = getYtDlpBinary();
 
   const args: string[] = [
+    ...getYtDlpRuntimeArgs(),
     "--no-warnings",
     "--no-playlist",
     "--geo-bypass",

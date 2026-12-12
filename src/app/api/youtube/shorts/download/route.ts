@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { decryptTokenPayload } from "@/lib/crypto-vault";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { getCachedOrResolveStreamUrls } from "@/lib/extractors/stream-cache";
-import { getYtDlpBinary } from "@/lib/extractors/ytdlp";
+import { getYtDlpBinary, getYtDlpRuntimeArgs } from "@/lib/extractors/ytdlp";
 import { buildContentDisposition } from "@/lib/format-utils";
 import { validateAndDetectUrl } from "@/lib/url-validator";
 
@@ -296,6 +296,7 @@ export async function GET(request: NextRequest) {
     if (!directWorked) {
       const rawTemplate = path.join(tempDir, "raw.%(ext)s");
       const ytArgs: string[] = [
+        ...getYtDlpRuntimeArgs(),
         "--no-warnings",
         "--no-playlist",
         "--geo-bypass",

@@ -46,3 +46,8 @@ Because **SocialSnap** uses `yt-dlp` and `ffmpeg` server-side, deploy it on any 
    npm run build
    npm start
    ```
+
+
+### YouTube extraction notes
+
+The Docker image installs Deno and configures yt-dlp to use it for YouTube's JavaScript player challenges. Keep yt-dlp updated when rebuilding the image. YouTube may still require account verification for requests from datacenter IPs; JavaScript support does not bypass account, CAPTCHA, or other access checks. For content you are authorized to access, an operator may mount a Netscape-format cookies file as a server secret and set `YOUTUBE_COOKIES_FILE` to its in-container path. Never commit cookies or expose them through client-side environment variables.
