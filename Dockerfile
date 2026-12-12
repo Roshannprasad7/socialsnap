@@ -1,11 +1,20 @@
+
 FROM node:22-bookworm-slim
 
-# Install ffmpeg, python3, and latest yt-dlp for global media extraction
+# Install FFmpeg and system dependencies
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ffmpeg python3 curl ca-certificates && \
-    curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp && \
-    chmod a+rx /usr/local/bin/yt-dlp && \
-    apt-get clean && rm -rf /var/lib/apt/lists/*
+    apt-get install -y --no-install-recommends \
+    ffmpeg python3 curl ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+# Install Deno JavaScript runtime
+COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
+
+# Install official yt-dlp binary
+RUN curl -L \
+    https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp \
+    -o /usr/local/bin/yt-dlp && \
+    chmod a+rx /usr/local/bin/yt-dlp
 
 WORKDIR /app
 

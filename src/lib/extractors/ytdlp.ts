@@ -174,11 +174,27 @@ export async function extractWithYtDlp(
         "yt-dlp binary not found on the server. Install yt-dlp or set YTDLP_PATH in .env."
       );
     }
-    const detail = errorObj.stderr?.split("\n").find((l) => l.includes("ERROR:")) || "";
+    const stderr = errorObj.stderr || errorObj.message || "";
+    const detail = stderr.split("\n").find((line) => line.includes("ERROR:")) || "";
+    const upstreamMessage = detail.replace(/^.*ERROR:\s*/, "");
+
+    // YouTube may challenge requests originating from shared/datacenter IPs.
+    // Do not retry, disguise the client, or attempt to defeat the challenge.
+    const isYouTubeVerification =
+      platform === "youtube" &&
+      /confirm you.?re not a bot|not a bot|sign in to confirm|bot verification|captcha|cookies are no longer valid/i.test(
+        stderr
+      );
+
+    if (isYouTubeVerification) {
+      throw new Error(
+        "YouTube is requiring an account or bot verification for this request. This can happen with server-hosted downloaders and cannot be fixed by changing the video URL. Try again later, or use YouTube's official sharing, embedding, or YouTube Studio download options for content you own."
+      );
+    }
+
     throw new Error(
-      detail
-        ? detail.replace(/^ERROR:\s*/, "")
-        : "Unable to extract media from this URL. Ensure the post is public and try again."
+      upstreamMessage ||
+        "Unable to extract media from this URL. Ensure the post is public and try again."
     );
   }
 
