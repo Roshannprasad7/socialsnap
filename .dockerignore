@@ -1,0 +1,9 @@
+node_modules
+.next
+.env
+.env.local
+.git
+deploy
+docker-compose.yml
+*.log
+.DS_Store
