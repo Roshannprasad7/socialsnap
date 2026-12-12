@@ -41,7 +41,10 @@ function formatQualityLabel(res: number): string {
   return `${res}p`;
 }
 
-function normalizeYtDlpFormats(rawFormats: YtDlpRawFormat[]): {
+function normalizeYtDlpFormats(
+  rawFormats: YtDlpRawFormat[],
+  platform: PlatformId
+): {
   formats: MediaFormat[];
   maxResolution: number;
 } {
@@ -89,6 +92,14 @@ function normalizeYtDlpFormats(rawFormats: YtDlpRawFormat[]): {
     const { format, hasAudio } = entry;
     const qualityLabel = formatQualityLabel(height);
 
+    const canDirectStream =
+      hasAudio &&
+      platform !== "youtube" &&
+      Boolean(format.url) &&
+      /^https?:\/\//i.test(format.url!) &&
+      !/\.m3u8(?:$|\?)/i.test(format.url!) &&
+      !format.url!.includes("manifest");
+
     results.push({
       id: hasAudio ? format.format_id! : `${format.format_id!}+bestaudio`,
       label: `MP4 ${qualityLabel}`,
@@ -98,6 +109,7 @@ function normalizeYtDlpFormats(rawFormats: YtDlpRawFormat[]): {
       hasAudio: true,
       needsMerge: !hasAudio,
       fileSize: formatBytes(format.filesize || format.filesize_approx),
+      directUrl: canDirectStream ? format.url : undefined,
     });
   }
 
@@ -171,7 +183,10 @@ export async function extractWithYtDlp(
   }
 
   const parsed = JSON.parse(stdout) as YtDlpJson;
-  const { formats, maxResolution } = normalizeYtDlpFormats(parsed.formats || []);
+  const { formats, maxResolution } = normalizeYtDlpFormats(
+    parsed.formats || [],
+    platform
+  );
 
   if (formats.length === 0) {
     throw new Error("No downloadable video or audio formats were found for this link.");

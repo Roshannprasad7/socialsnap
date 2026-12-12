@@ -25,6 +25,24 @@ export const dynamic = "force-dynamic";
 const execFileAsync = promisify(execFile);
 const SAFE_FORMAT_ID = /^[A-Za-z0-9_+.-]{1,64}$/;
 
+/**
+ * Fetch an upstream URL with a timeout that covers only initial connection/headers,
+ * so slow mobile clients streaming large files are never cut off mid-transfer.
+ */
+async function fetchWithConnectTimeout(
+  url: string,
+  init: RequestInit,
+  connectTimeoutMs = 25000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), connectTimeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function nodeReadableToWebStream(
   nodeStream: Readable,
   onCleanup?: () => void
@@ -71,6 +89,14 @@ async function handleYtDlpDownload(
     "--no-warnings",
     "--no-playlist",
     "--geo-bypass",
+    "--concurrent-fragments",
+    "4",
+    "--retries",
+    "3",
+    "--fragment-retries",
+    "3",
+    "--buffer-size",
+    "16K",
     "--socket-timeout",
     "20",
     "-o",
@@ -162,9 +188,7 @@ async function handleMegaDownload(
   }
 
   const info = await fetchMegaFileDownloadInfo(parsed.id);
-  const upstream = await fetch(info.downloadUrl, {
-    signal: AbortSignal.timeout(30000),
-  });
+  const upstream = await fetchWithConnectTimeout(info.downloadUrl, {});
 
   if (!upstream.ok || !upstream.body) {
     return NextResponse.json(
@@ -199,7 +223,7 @@ async function handleDirectMediaStream(
   directUrl: string,
   title: string,
   ext: string
-): Promise<NextResponse> {
+): Promise<NextResponse | null> {
   const parsedDirect = new URL(directUrl);
   if (parsedDirect.protocol !== "https:" && parsedDirect.protocol !== "http:") {
     return NextResponse.json(
@@ -208,23 +232,25 @@ async function handleDirectMediaStream(
     );
   }
 
-  const upstream = await fetch(directUrl, {
-    headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    },
-    signal: AbortSignal.timeout(30000),
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetchWithConnectTimeout(directUrl, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      },
+    });
+  } catch {
+    return null;
+  }
 
   if (!upstream.ok || !upstream.body) {
-    return NextResponse.json(
-      { success: false, error: "Failed to stream upstream media." },
-      { status: 502 }
-    );
+    return null;
   }
 
   const cleanExt = ext.replace(/[^a-z0-9]/gi, "").toLowerCase() || "mp4";
   const contentDisposition = buildContentDisposition(title, cleanExt);
+  const contentLength = upstream.headers.get("content-length");
   const contentType =
     upstream.headers.get("content-type") ||
     (cleanExt === "gif"
@@ -241,6 +267,7 @@ async function handleDirectMediaStream(
     status: 200,
     headers: {
       "Content-Type": contentType,
+      ...(contentLength ? { "Content-Length": contentLength } : {}),
       "Content-Disposition": contentDisposition,
       "Cache-Control": "no-store",
     },
@@ -304,12 +331,22 @@ export async function GET(request: NextRequest) {
       return handleMegaDownload(targetUrl, title);
     }
 
-    // Stream verified direct media URLs from AES-256-GCM decrypted tokens (Pinterest images/GIFs, Threads)
+    // Stream verified direct media URLs from AES-256-GCM decrypted tokens
     if (directUrl) {
-      return handleDirectMediaStream(directUrl, title, ext);
+      const streamed = await handleDirectMediaStream(directUrl, title, ext);
+      if (streamed) {
+        return streamed;
+      }
+      if (mode === "image") {
+        return NextResponse.json(
+          { success: false, error: "Failed to stream upstream image." },
+          { status: 502 }
+        );
+      }
     }
 
-    return handleYtDlpDownload(targetUrl, formatId, mode, title);
+    const ytdlpFormatId = formatId.startsWith("tw-") ? "best" : formatId;
+    return handleYtDlpDownload(targetUrl, ytdlpFormatId, mode, title);
   } catch (err: unknown) {
     const message =
       err instanceof Error ? err.message : "Download request failed.";

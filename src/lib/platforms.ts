@@ -261,7 +261,15 @@ export const PLATFORMS: PlatformConfig[] = [
       navActive:
         "bg-sky-100 text-sky-900 dark:bg-sky-500/20 dark:text-sky-200",
     },
-    hostnames: ["twitter.com", "x.com", "mobile.twitter.com", "fxtwitter.com"],
+    hostnames: [
+      "twitter.com",
+      "x.com",
+      "mobile.twitter.com",
+      "fxtwitter.com",
+      "vxtwitter.com",
+      "fixupx.com",
+      "t.co",
+    ],
     supportedFormats: ["MP4 1080p", "MP4 720p", "MP4 480p", "X GIFs (MP4)"],
     seo: {
       title: "Twitter / X Video Downloader - Save X Videos & GIFs Online",

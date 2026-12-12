@@ -3,6 +3,7 @@ import { ExtractionResult, PlatformId } from "@/lib/types";
 import { extractMegaLink } from "./cloud";
 import { extractPinterestMedia } from "./pinterest";
 import { extractThreadsMedia } from "./threads";
+import { extractTwitterMedia } from "./twitter";
 import { extractWithYtDlp } from "./ytdlp";
 
 export async function extractMedia(
@@ -12,8 +13,10 @@ export async function extractMedia(
   let result: ExtractionResult;
 
   switch (platform) {
-    case "youtube":
     case "twitter":
+      result = await extractTwitterMedia(url);
+      break;
+    case "youtube":
     case "instagram":
     case "tiktok":
     case "reddit":
