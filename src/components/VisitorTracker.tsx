@@ -69,19 +69,6 @@ function ScrollingCounter({ value }: { value: number }) {
   );
 }
 
-function checkIsNewVisit(): boolean {
-  const visitedKey = "socialsnap-visitor-counted";
-  try {
-    if (!sessionStorage.getItem(visitedKey)) {
-      sessionStorage.setItem(visitedKey, "1");
-      return true;
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
 export function VisitorTracker() {
   const [totalVisits, setTotalVisits] = useState<number>(0);
 
@@ -91,11 +78,11 @@ export function VisitorTracker() {
 
     async function registerVisit() {
       try {
-        const isNewVisit = checkIsNewVisit();
         const res = await fetch("/api/visitors", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ isNewVisit }),
+          body: JSON.stringify({ isNewVisit: true }),
+          cache: "no-store",
           signal: controller.signal,
         });
         if (!res.ok) return;
@@ -104,13 +91,13 @@ export function VisitorTracker() {
           setTotalVisits(json.data.totalVisits);
         }
       } catch {
-        // Ignore transient offline errors or effect unmount abort
+        // Ignore transient offline errors or unmount abort
       }
     }
 
     async function pollVisits() {
       try {
-        const res = await fetch("/api/visitors", {
+        const res = await fetch(`/api/visitors?_t=${Date.now()}`, {
           cache: "no-store",
           signal: controller.signal,
         });
@@ -124,8 +111,9 @@ export function VisitorTracker() {
       }
     }
 
+    // Short delay cancels StrictMode's synthetic mount before firing POST so every real load counts +1
     const kickoff = setTimeout(registerVisit, 60);
-    const interval = setInterval(pollVisits, 20000);
+    const interval = setInterval(pollVisits, 15000);
 
     return () => {
       active = false;

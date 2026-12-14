@@ -11,6 +11,10 @@ export const dynamic = "force-dynamic";
 const STORE_PATH =
   process.env.VISITOR_DATA_FILE || path.join(os.tmpdir(), "socialsnap-visitors.json");
 const REDIS_COUNTER_KEY = "socialsnap:total_visits";
+const NO_CACHE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+  Pragma: "no-cache",
+};
 
 interface PersistedVisitorCounts {
   totalVisits: number;
@@ -99,7 +103,7 @@ export async function GET(request: NextRequest) {
           persistent: true,
         },
       },
-      { headers: { "Cache-Control": "no-store" } }
+      { headers: NO_CACHE_HEADERS }
     );
   }
 
@@ -112,7 +116,7 @@ export async function GET(request: NextRequest) {
         persistent: false,
       },
     },
-    { headers: { "Cache-Control": "no-store" } }
+    { headers: NO_CACHE_HEADERS }
   );
 }
 
@@ -120,18 +124,19 @@ export async function POST(request: NextRequest) {
   const limited = enforceRateLimit(request, "visitors-write", 120);
   if (limited) return limited;
 
-  let isNewVisit = false;
+  let shouldIncrement = true;
   try {
     const body = (await request.json()) as { isNewVisit?: unknown };
-    isNewVisit = body.isNewVisit === true;
+    if (body.isNewVisit === false) {
+      shouldIncrement = false;
+    }
   } catch {
-    // Treat malformed body as passive read
+    // Empty or malformed POST body still registers the visit
   }
 
   const baseOffset = getBaseOffset();
-  const redisInitial = await queryUpstashRedis(isNewVisit ? "INCR" : "GET");
+  const redisInitial = await queryUpstashRedis(shouldIncrement ? "INCR" : "GET");
   if (redisInitial !== null) {
-    // Ensure a freshly provisioned store starts at >= 1 when a real visitor hits the site
     const finalRedisCount =
       redisInitial === 0 ? (await queryUpstashRedis("INCR")) ?? 1 : redisInitial;
     return NextResponse.json(
@@ -142,12 +147,12 @@ export async function POST(request: NextRequest) {
           persistent: true,
         },
       },
-      { headers: { "Cache-Control": "no-store" } }
+      { headers: NO_CACHE_HEADERS }
     );
   }
 
   const store = loadLocalStore();
-  if (isNewVisit || store.totalVisits === 0) {
+  if (shouldIncrement || store.totalVisits === 0) {
     store.totalVisits += 1;
     await persistLocalStore(store);
   }
@@ -160,6 +165,6 @@ export async function POST(request: NextRequest) {
         persistent: false,
       },
     },
-    { headers: { "Cache-Control": "no-store" } }
+    { headers: NO_CACHE_HEADERS }
   );
 }
