@@ -13,29 +13,37 @@ function RollingDigit({ digit }: { digit: number }) {
   const [displayDigit, setDisplayDigit] = useState(0);
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      setDisplayDigit(digit);
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        setDisplayDigit(digit);
+      });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
   }, [digit]);
 
   return (
     <span
       aria-hidden="true"
-      className="relative inline-flex h-8 w-5 overflow-hidden rounded-md border border-stone-200 bg-white font-mono text-sm font-bold text-stone-900 shadow-sm transition-colors dark:border-neutral-700/90 dark:bg-neutral-950 dark:text-stone-100 sm:h-9 sm:w-6 sm:text-base"
+      className="inline-flex rounded-md border border-stone-200 bg-white shadow-sm transition-colors dark:border-neutral-700/90 dark:bg-neutral-950"
     >
-      <span
-        className="flex w-full flex-col transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none"
-        style={{ transform: `translateY(-${displayDigit * 10}%)` }}
-      >
-        {DIGITS.map((n) => (
-          <span
-            key={n}
-            className="flex h-8 w-full shrink-0 items-center justify-center leading-none sm:h-9"
-          >
-            {n}
-          </span>
-        ))}
+      <span className="relative block h-7 w-5 overflow-hidden font-mono text-sm font-bold text-stone-900 dark:text-stone-100 sm:h-8 sm:w-6 sm:text-base">
+        <span
+          className="flex w-full flex-col transition-transform duration-300 ease-out will-change-transform motion-reduce:transition-none"
+          style={{ transform: `translate3d(0, -${displayDigit * 10}%, 0)` }}
+        >
+          {DIGITS.map((n) => (
+            <span
+              key={n}
+              className="flex h-7 w-full shrink-0 items-center justify-center leading-none tabular-nums sm:h-8"
+            >
+              {n}
+            </span>
+          ))}
+        </span>
       </span>
     </span>
   );
@@ -48,7 +56,7 @@ function ScrollingCounter({ value }: { value: number }) {
   return (
     <span
       aria-label={`Total Visitors: ${safe.toLocaleString()}`}
-      className="inline-flex items-center gap-0.5 select-none"
+      className="inline-flex items-center gap-1 select-none"
     >
       {Array.from(formatted).map((char, index) => {
         const key = `pos-${formatted.length - index}`;
@@ -57,7 +65,7 @@ function ScrollingCounter({ value }: { value: number }) {
             <span
               key={key}
               aria-hidden="true"
-              className="px-0.5 pb-0.5 font-mono text-sm font-bold text-stone-400 dark:text-stone-500"
+              className="inline-flex h-7 items-center font-mono text-sm font-bold leading-none text-stone-400 dark:text-stone-500 sm:h-8 sm:text-base"
             >
               ,
             </span>
@@ -96,6 +104,7 @@ export function VisitorTracker() {
     }
 
     async function pollVisits() {
+      if (document.visibilityState !== "visible") return;
       try {
         const res = await fetch(`/api/visitors?_t=${Date.now()}`, {
           cache: "no-store",
@@ -111,14 +120,20 @@ export function VisitorTracker() {
       }
     }
 
-    // Short delay cancels StrictMode's synthetic mount before firing POST so every real load counts +1
-    const kickoff = setTimeout(registerVisit, 60);
-    const interval = setInterval(pollVisits, 15000);
+    const kickoff = setTimeout(registerVisit, 20);
+    const interval = setInterval(pollVisits, 5000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        pollVisits();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       active = false;
       clearTimeout(kickoff);
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
       controller.abort();
     };
   }, []);
