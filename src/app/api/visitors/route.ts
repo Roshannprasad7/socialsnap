@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
@@ -11,6 +12,15 @@ export const dynamic = "force-dynamic";
 const STORE_PATH =
   process.env.VISITOR_DATA_FILE || path.join(os.tmpdir(), "socialsnap-visitors.json");
 const REDIS_COUNTER_KEY = "socialsnap:total_visits";
+const ABACUS_NAMESPACE =
+  process.env.VISITOR_ABACUS_NAMESPACE?.trim() ||
+  `socialsnap-${crypto
+    .createHash("sha256")
+    .update(process.env.VISITOR_SALT || "socialsnap.online-stark-project-v1")
+    .digest("hex")
+    .slice(0, 12)}`;
+const ABACUS_KEY = "total_visits";
+
 const NO_CACHE_HEADERS = {
   "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
   Pragma: "no-cache",
@@ -57,6 +67,33 @@ async function queryUpstashRedis(
   }
 }
 
+async function queryAbacusCounter(
+  action: "get" | "hit"
+): Promise<number | null> {
+  // Explicit VISITOR_DATA_FILE keeps local/automated tests isolated from external state
+  if (process.env.VISITOR_DATA_FILE) return null;
+
+  try {
+    const res = await fetch(
+      `https://abacus.jasoncameron.dev/${action}/${encodeURIComponent(ABACUS_NAMESPACE)}/${ABACUS_KEY}`,
+      {
+        method: "GET",
+        cache: "no-store",
+        signal: AbortSignal.timeout(3500),
+      }
+    );
+    if (action === "get" && res.status === 404) {
+      return 0;
+    }
+    if (!res.ok) return null;
+    const payload = (await res.json()) as { value?: number };
+    const value = Number(payload.value ?? 0);
+    return Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
+  } catch {
+    return null;
+  }
+}
+
 function loadLocalStore(): PersistedVisitorCounts {
   if (globalThis.__snapvaultVisitorCounts) {
     return globalThis.__snapvaultVisitorCounts;
@@ -93,6 +130,8 @@ export async function GET(request: NextRequest) {
   if (limited) return limited;
 
   const baseOffset = getBaseOffset();
+  const store = loadLocalStore();
+
   const redisCount = await queryUpstashRedis("GET");
   if (redisCount !== null) {
     return NextResponse.json(
@@ -107,7 +146,24 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const store = loadLocalStore();
+  const abacusCount = await queryAbacusCounter("get");
+  if (abacusCount !== null) {
+    if (abacusCount > store.totalVisits) {
+      store.totalVisits = abacusCount;
+      await persistLocalStore(store);
+    }
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          totalVisits: baseOffset + Math.max(abacusCount, store.totalVisits),
+          persistent: true,
+        },
+      },
+      { headers: NO_CACHE_HEADERS }
+    );
+  }
+
   return NextResponse.json(
     {
       success: true,
@@ -135,6 +191,8 @@ export async function POST(request: NextRequest) {
   }
 
   const baseOffset = getBaseOffset();
+  const store = loadLocalStore();
+
   const redisInitial = await queryUpstashRedis(shouldIncrement ? "INCR" : "GET");
   if (redisInitial !== null) {
     const finalRedisCount =
@@ -151,7 +209,26 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const store = loadLocalStore();
+  const abacusInitial = await queryAbacusCounter(shouldIncrement ? "hit" : "get");
+  if (abacusInitial !== null) {
+    const finalAbacusCount =
+      abacusInitial === 0 ? (await queryAbacusCounter("hit")) ?? 1 : abacusInitial;
+    if (finalAbacusCount > store.totalVisits) {
+      store.totalVisits = finalAbacusCount;
+      await persistLocalStore(store);
+    }
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          totalVisits: baseOffset + Math.max(finalAbacusCount, store.totalVisits),
+          persistent: true,
+        },
+      },
+      { headers: NO_CACHE_HEADERS }
+    );
+  }
+
   if (shouldIncrement || store.totalVisits === 0) {
     store.totalVisits += 1;
     await persistLocalStore(store);
