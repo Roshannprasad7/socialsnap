@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Users } from "lucide-react";
 
 interface VisitorStats {
@@ -10,6 +10,15 @@ interface VisitorStats {
 const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 function RollingDigit({ digit }: { digit: number }) {
+  const [displayDigit, setDisplayDigit] = useState(0);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      setDisplayDigit(digit);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [digit]);
+
   return (
     <span
       aria-hidden="true"
@@ -17,7 +26,7 @@ function RollingDigit({ digit }: { digit: number }) {
     >
       <span
         className="flex w-full flex-col transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none"
-        style={{ transform: `translateY(-${digit * 10}%)` }}
+        style={{ transform: `translateY(-${displayDigit * 10}%)` }}
       >
         {DIGITS.map((n) => (
           <span
@@ -32,16 +41,9 @@ function RollingDigit({ digit }: { digit: number }) {
   );
 }
 
-function ScrollingCounter({
-  value,
-  minDigits = 4,
-}: {
-  value: number;
-  minDigits?: number;
-}) {
+function ScrollingCounter({ value }: { value: number }) {
   const safe = Math.max(0, Math.floor(value));
-  const padded = String(safe).padStart(minDigits, "0");
-  const formatted = padded.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const formatted = String(safe).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
   return (
     <span
@@ -81,53 +83,55 @@ function checkIsNewVisit(): boolean {
 }
 
 export function VisitorTracker() {
-  const [totalVisits, setTotalVisits] = useState(0);
-  const registeredRef = useRef(false);
+  const [totalVisits, setTotalVisits] = useState<number>(0);
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
 
     async function registerVisit() {
       try {
-        if (!registeredRef.current) {
-          registeredRef.current = true;
-          const isNewVisit = checkIsNewVisit();
-          const res = await fetch("/api/visitors", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ isNewVisit }),
-          });
-          if (!res.ok) return;
-          const json = (await res.json()) as { success?: boolean; data?: VisitorStats };
-          if (active && json.success && json.data) {
-            setTotalVisits(json.data.totalVisits);
-          }
-          return;
-        }
-
-        const res = await fetch("/api/visitors", { cache: "no-store" });
+        const isNewVisit = checkIsNewVisit();
+        const res = await fetch("/api/visitors", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isNewVisit }),
+          signal: controller.signal,
+        });
         if (!res.ok) return;
         const json = (await res.json()) as { success?: boolean; data?: VisitorStats };
         if (active && json.success && json.data) {
           setTotalVisits(json.data.totalVisits);
         }
       } catch {
-        // Ignore transient offline network errors
+        // Ignore transient offline errors or effect unmount abort
       }
     }
 
-    const kickoff = setTimeout(() => {
-      registerVisit();
-    }, 120);
+    async function pollVisits() {
+      try {
+        const res = await fetch("/api/visitors", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as { success?: boolean; data?: VisitorStats };
+        if (active && json.success && json.data) {
+          setTotalVisits(json.data.totalVisits);
+        }
+      } catch {
+        // Ignore transient errors
+      }
+    }
 
-    const interval = setInterval(() => {
-      registerVisit();
-    }, 20000);
+    const kickoff = setTimeout(registerVisit, 60);
+    const interval = setInterval(pollVisits, 20000);
 
     return () => {
       active = false;
       clearTimeout(kickoff);
       clearInterval(interval);
+      controller.abort();
     };
   }, []);
 
@@ -155,7 +159,7 @@ export function VisitorTracker() {
           </div>
         </div>
 
-        <ScrollingCounter value={totalVisits} minDigits={4} />
+        <ScrollingCounter value={totalVisits} />
       </div>
     </div>
   );

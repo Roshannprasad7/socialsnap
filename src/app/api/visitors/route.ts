@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 
 const STORE_PATH =
   process.env.VISITOR_DATA_FILE || path.join(os.tmpdir(), "socialsnap-visitors.json");
+const REDIS_COUNTER_KEY = "socialsnap:total_visits";
 
 interface PersistedVisitorCounts {
   totalVisits: number;
@@ -19,7 +20,40 @@ declare global {
   var __snapvaultVisitorCounts: PersistedVisitorCounts | undefined;
 }
 
-function loadStore(): PersistedVisitorCounts {
+function getBaseOffset(): number {
+  const parsed = Number(process.env.VISITOR_BASE_COUNT || "0");
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+}
+
+async function queryUpstashRedis(
+  command: "GET" | "INCR"
+): Promise<number | null> {
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, "");
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (!url || !token) return null;
+
+  try {
+    const res = await fetch(
+      `${url}/${command.toLowerCase()}/${encodeURIComponent(REDIS_COUNTER_KEY)}`,
+      {
+        method: command === "INCR" ? "POST" : "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(4000),
+      }
+    );
+    if (!res.ok) return null;
+    const payload = (await res.json()) as { result?: number | string | null };
+    const value = Number(payload.result ?? 0);
+    return Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadLocalStore(): PersistedVisitorCounts {
   if (globalThis.__snapvaultVisitorCounts) {
     return globalThis.__snapvaultVisitorCounts;
   }
@@ -27,7 +61,9 @@ function loadStore(): PersistedVisitorCounts {
   let totalVisits = 0;
   try {
     if (fs.existsSync(STORE_PATH)) {
-      const raw = JSON.parse(fs.readFileSync(STORE_PATH, "utf8")) as Partial<PersistedVisitorCounts>;
+      const raw = JSON.parse(
+        fs.readFileSync(STORE_PATH, "utf8")
+      ) as Partial<PersistedVisitorCounts>;
       if (typeof raw.totalVisits === "number" && raw.totalVisits >= 0) {
         totalVisits = raw.totalVisits;
       }
@@ -40,7 +76,7 @@ function loadStore(): PersistedVisitorCounts {
   return globalThis.__snapvaultVisitorCounts;
 }
 
-async function persistStore(store: PersistedVisitorCounts): Promise<void> {
+async function persistLocalStore(store: PersistedVisitorCounts): Promise<void> {
   try {
     await fsp.writeFile(STORE_PATH, JSON.stringify(store), "utf8");
   } catch {
@@ -52,13 +88,28 @@ export async function GET(request: NextRequest) {
   const limited = enforceRateLimit(request, "visitors-read", 120);
   if (limited) return limited;
 
-  const store = loadStore();
+  const baseOffset = getBaseOffset();
+  const redisCount = await queryUpstashRedis("GET");
+  if (redisCount !== null) {
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          totalVisits: baseOffset + redisCount,
+          persistent: true,
+        },
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  }
 
+  const store = loadLocalStore();
   return NextResponse.json(
     {
       success: true,
       data: {
-        totalVisits: store.totalVisits,
+        totalVisits: baseOffset + store.totalVisits,
+        persistent: false,
       },
     },
     { headers: { "Cache-Control": "no-store" } }
@@ -77,17 +128,36 @@ export async function POST(request: NextRequest) {
     // Treat malformed body as passive read
   }
 
-  const store = loadStore();
-  if (isNewVisit) {
+  const baseOffset = getBaseOffset();
+  const redisInitial = await queryUpstashRedis(isNewVisit ? "INCR" : "GET");
+  if (redisInitial !== null) {
+    // Ensure a freshly provisioned store starts at >= 1 when a real visitor hits the site
+    const finalRedisCount =
+      redisInitial === 0 ? (await queryUpstashRedis("INCR")) ?? 1 : redisInitial;
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          totalVisits: baseOffset + finalRedisCount,
+          persistent: true,
+        },
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const store = loadLocalStore();
+  if (isNewVisit || store.totalVisits === 0) {
     store.totalVisits += 1;
-    await persistStore(store);
+    await persistLocalStore(store);
   }
 
   return NextResponse.json(
     {
       success: true,
       data: {
-        totalVisits: store.totalVisits,
+        totalVisits: baseOffset + store.totalVisits,
+        persistent: false,
       },
     },
     { headers: { "Cache-Control": "no-store" } }
