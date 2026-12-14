@@ -27,6 +27,7 @@ export function FooterAdBanner() {
           srcDoc={FOOTER_BANNER_SRCDOC}
           width={300}
           height={250}
+          loading="lazy"
           scrolling="no"
           className="block h-[250px] w-[300px] border-0"
         />

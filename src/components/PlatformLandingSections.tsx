@@ -129,16 +129,24 @@ export function PlatformLandingSections({
 
       {/* Cross-Platform Internal Links (SEO Hub Structure) */}
       <section>
-        <div className="mb-5 flex items-center justify-between">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-bold tracking-tight text-stone-900 dark:text-white">
             Other Supported Downloaders
           </h2>
-          <Link
-            href="/"
-            className={`text-xs font-semibold hover:underline ${theme.iconText}`}
-          >
-            View All-in-One Hub
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/guides"
+              className={`text-xs font-semibold hover:underline ${theme.iconText}`}
+            >
+              Media Format Guides
+            </Link>
+            <Link
+              href="/"
+              className={`text-xs font-semibold hover:underline ${theme.iconText}`}
+            >
+              View All-in-One Hub
+            </Link>
+          </div>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {otherPlatforms.map((other) => (

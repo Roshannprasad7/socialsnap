@@ -78,9 +78,8 @@ export default function RootLayout({
         <Script
           id="side-bottom-ad-script"
           src="https://bicea.org/21/4381ac4e4f5d1e9f89a624932cfb3c6b"
-          strategy="afterInteractive"
+          strategy="lazyOnload"
           data-cfasync="false"
-          fetchPriority="high"
         />
       </body>
     </html>

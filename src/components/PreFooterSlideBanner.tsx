@@ -24,6 +24,7 @@ export function PreFooterSlideBanner() {
         <iframe
           title="Pre-Footer Sponsored Banner"
           srcDoc={PRE_FOOTER_BANNER_SRCDOC}
+          loading="lazy"
           scrolling="no"
           className="block h-[90px] w-full border-0"
         />
