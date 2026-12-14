@@ -20,7 +20,7 @@ const FOOTER_BANNER_SRCDOC = `<!DOCTYPE html>
 
 export function FooterAdBanner() {
   return (
-    <div className="mt-8 flex justify-center">
+    <div className="flex shrink-0 justify-center">
       <div className="overflow-hidden rounded-xl border border-stone-200/80 bg-stone-50/70 p-2 shadow-sm transition-colors dark:border-neutral-800 dark:bg-neutral-900/60">
         <iframe
           title="Sponsored Ad Banner"

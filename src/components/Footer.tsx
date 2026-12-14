@@ -3,6 +3,7 @@ import { Globe2 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { FooterAdBanner } from "@/components/FooterAdBanner";
 import { LiveDateBadge } from "@/components/LiveDateBadge";
+import { SideBottomAd } from "@/components/SideBottomAd";
 import { VisitorTracker } from "@/components/VisitorTracker";
 import { PLATFORMS, SITE_CONFIG } from "@/lib/platforms";
 
@@ -107,7 +108,10 @@ export function Footer() {
 
         <VisitorTracker />
 
-        <FooterAdBanner />
+        <div className="mt-8 flex flex-col items-center justify-center gap-6 lg:flex-row lg:items-start">
+          <FooterAdBanner />
+          <SideBottomAd />
+        </div>
 
         <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-stone-200 pt-6 text-xs text-stone-600 dark:border-neutral-800 dark:text-stone-400 sm:flex-row sm:items-center">
           <p>
