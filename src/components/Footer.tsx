@@ -75,9 +75,25 @@ export function Footer() {
 
           <div>
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-300">
-              Legal & Security
+              Resources &amp; Legal
             </h3>
             <ul className="space-y-2 text-sm">
+              <li>
+                <Link
+                  href="/guides"
+                  className="text-stone-700 transition-colors hover:text-stone-950 dark:text-stone-300 dark:hover:text-white"
+                >
+                  Guides &amp; Tips
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/about"
+                  className="text-stone-700 transition-colors hover:text-stone-950 dark:text-stone-300 dark:hover:text-white"
+                >
+                  About SocialSnap
+                </Link>
+              </li>
               <li>
                 <Link
                   href="/terms"

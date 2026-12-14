@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, Lock, ShieldCheck, Zap } from "lucide-react";
+import { ArrowUpRight, BookOpen, Lock, ShieldCheck, Zap } from "lucide-react";
 import { DownloaderWidget } from "@/components/DownloaderWidget";
 import { HOME_THEME, PLATFORMS, SITE_CONFIG } from "@/lib/platforms";
 import { buildHomeJsonLd } from "@/lib/seo-schema";
@@ -8,6 +8,20 @@ import { buildHomeJsonLd } from "@/lib/seo-schema";
 export const metadata: Metadata = {
   title: `${SITE_CONFIG.name} — YouTube, TikTok, Instagram, Reddit, Pinterest & More`,
   description: SITE_CONFIG.description,
+  keywords: [
+    "socialsnap",
+    "social media downloader",
+    "youtube 8k video downloader",
+    "youtube shorts cutter",
+    "reddit video downloader with audio",
+    "pinterest gif downloader",
+    "tiktok video downloader",
+    "instagram reels downloader",
+    "threads video downloader",
+    "twitter video downloader",
+    "dailymotion video downloader",
+    "mega file downloader",
+  ],
   alternates: {
     canonical: "/",
   },
@@ -159,6 +173,82 @@ export default function HomePage() {
                 </div>
               );
             })}
+          </section>
+
+          {/* Long-Tail SEO Guides & FAQ */}
+          <section className="mt-16 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900/70 sm:p-8">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <h2 className="text-xl font-bold tracking-tight text-stone-900 dark:text-white">
+                  Built for High-Quality Media, Audio Merge &amp; Vertical Shorts
+                </h2>
+                <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">
+                  Learn how SocialSnap handles 8K/4K YouTube streams, Reddit v.redd.it audio merging, Pinterest animated GIFs, and Mega AES-CTR decryption.
+                </p>
+              </div>
+              <Link
+                href="/guides"
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-stone-300 bg-stone-100 px-4 py-2.5 text-xs font-semibold text-stone-800 transition-colors hover:bg-stone-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-stone-100 dark:hover:bg-neutral-700"
+              >
+                <BookOpen className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <span>Read Media Guides</span>
+              </Link>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-4 border-t border-stone-200 pt-6 dark:border-neutral-800 md:grid-cols-3">
+              <div>
+                <h3 className="text-sm font-semibold text-stone-900 dark:text-white">
+                  YouTube 8K/4K &amp; Shorts Generator
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-stone-600 dark:text-stone-300">
+                  Inspect streams up to 8K (4320p) with automatic 4K/1080p fallback, or clip long videos into 9:16 Blur Fit Shorts with optional captions on the{" "}
+                  <Link href="/youtube-downloader" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+                    YouTube Downloader
+                  </Link>
+                  .
+                </p>
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-stone-900 dark:text-white">
+                  Reddit Audio Merge &amp; Pinterest GIFs
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-stone-600 dark:text-stone-300">
+                  Save complete{" "}
+                  <Link href="/reddit-downloader" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+                    Reddit MP4s with sound
+                  </Link>{" "}
+                  and resolve original-resolution{" "}
+                  <Link href="/pinterest-downloader" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+                    Pinterest images &amp; animated GIFs
+                  </Link>
+                  .
+                </p>
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-stone-900 dark:text-white">
+                  TikTok, Instagram, Threads, X &amp; Mega
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-stone-600 dark:text-stone-300">
+                  Fast direct streaming for{" "}
+                  <Link href="/tiktok-downloader" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+                    TikTok
+                  </Link>
+                  ,{" "}
+                  <Link href="/instagram-downloader" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+                    Instagram
+                  </Link>
+                  ,{" "}
+                  <Link href="/threads-downloader" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+                    Threads
+                  </Link>
+                  , and decrypted{" "}
+                  <Link href="/mega-downloader" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+                    Mega.nz files
+                  </Link>
+                  .
+                </p>
+              </div>
+            </div>
           </section>
         </div>
       </div>
