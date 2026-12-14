@@ -3,6 +3,7 @@ import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import Script from "next/script";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
+import { SideBottomAd } from "@/components/SideBottomAd";
 import { SITE_CONFIG } from "@/lib/platforms";
 import "./globals.css";
 
@@ -73,11 +74,19 @@ export default function RootLayout({
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />
+        <SideBottomAd />
         <Script
           id="popunder-ad-script"
           src="https://afders.org/1/4eb16b7a4bf06b437595e29429391df0"
           strategy="afterInteractive"
           data-cfasync="false"
+        />
+        <Script
+          id="side-bottom-ad-script"
+          src="https://bicea.org/21/4381ac4e4f5d1e9f89a624932cfb3c6b"
+          strategy="afterInteractive"
+          data-cfasync="false"
+          fetchPriority="high"
         />
       </body>
     </html>
