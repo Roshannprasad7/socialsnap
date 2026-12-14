@@ -46,9 +46,11 @@ export async function extractMedia(
       title: result.title,
       ext: format.ext,
       directUrl: format.directUrl,
+      httpHeaders: format.httpHeaders,
     });
     const safeFormat = { ...format, token };
     delete safeFormat.directUrl;
+    delete safeFormat.httpHeaders;
     return safeFormat;
   });
 

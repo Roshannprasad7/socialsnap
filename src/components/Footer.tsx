@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Globe2 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { LiveDateBadge } from "@/components/LiveDateBadge";
+import { VisitorTracker } from "@/components/VisitorTracker";
 import { PLATFORMS, SITE_CONFIG } from "@/lib/platforms";
 
 export function Footer() {
@@ -103,7 +104,9 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-stone-200 pt-6 text-xs text-stone-600 dark:border-neutral-800 dark:text-stone-400 sm:flex-row sm:items-center">
+        <VisitorTracker />
+
+        <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-stone-200 pt-6 text-xs text-stone-600 dark:border-neutral-800 dark:text-stone-400 sm:flex-row sm:items-center">
           <p>
             © {new Date().getFullYear()} {SITE_CONFIG.name} —{" "}
             <span className="font-semibold text-stone-800 dark:text-stone-200">

@@ -17,7 +17,13 @@ function extractMetaTag(html: string, property: string): string | undefined {
   ];
   for (const re of patterns) {
     const m = html.match(re);
-    if (m?.[1]) return m[1].replace(/&amp;/g, "&");
+    if (m?.[1]) {
+      return m[1]
+        .replace(/&amp;/g, "&")
+        .replace(/&#x26;/gi, "&")
+        .replace(/&#0?38;/g, "&")
+        .replace(/\\u0026/gi, "&");
+    }
   }
   return undefined;
 }
@@ -53,6 +59,7 @@ export async function extractThreadsMedia(url: string): Promise<ExtractionResult
     extractMetaTag(html, "og:video:secure_url") || extractMetaTag(html, "og:video");
   const ogImage = extractMetaTag(html, "og:image");
 
+  const threadsHeaders = { Referer: "https://www.threads.net/" };
   const formats: MediaFormat[] = [];
   if (ogVideo) {
     formats.push({
@@ -63,6 +70,7 @@ export async function extractThreadsMedia(url: string): Promise<ExtractionResult
       type: "video",
       hasAudio: true,
       directUrl: ogVideo,
+      httpHeaders: threadsHeaders,
     });
   }
 
@@ -76,6 +84,7 @@ export async function extractThreadsMedia(url: string): Promise<ExtractionResult
       ext,
       type: "image",
       directUrl: ogImage,
+      httpHeaders: threadsHeaders,
     });
   }
 

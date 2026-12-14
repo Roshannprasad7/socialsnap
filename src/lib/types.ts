@@ -18,6 +18,7 @@ export interface MediaFormat {
   fileSize?: string;
   hasAudio?: boolean;
   directUrl?: string;
+  httpHeaders?: Record<string, string>;
   needsMerge?: boolean;
   token?: string;
 }

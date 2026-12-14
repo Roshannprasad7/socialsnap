@@ -4,15 +4,22 @@ import { getYtDlpBinary, getYtDlpRuntimeArgs } from "./ytdlp";
 
 const execFileAsync = promisify(execFile);
 const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const MAX_INFO_CACHE_ENTRIES = 40;
 
 interface StreamCacheEntry {
   urls: string[];
   fetchedAt: number;
 }
 
+interface InfoJsonCacheEntry {
+  rawJson: string;
+  fetchedAt: number;
+}
+
 declare global {
   var __snapvaultStreamCache: Map<string, StreamCacheEntry> | undefined;
   var __snapvaultStreamInflight: Map<string, Promise<string[]>> | undefined;
+  var __snapvaultInfoCache: Map<string, InfoJsonCacheEntry> | undefined;
 }
 
 function getCache(): Map<string, StreamCacheEntry> {
@@ -27,6 +34,37 @@ function getInflight(): Map<string, Promise<string[]>> {
     globalThis.__snapvaultStreamInflight = new Map();
   }
   return globalThis.__snapvaultStreamInflight;
+}
+
+function getInfoCache(): Map<string, InfoJsonCacheEntry> {
+  if (!globalThis.__snapvaultInfoCache) {
+    globalThis.__snapvaultInfoCache = new Map();
+  }
+  return globalThis.__snapvaultInfoCache;
+}
+
+/**
+ * Cache raw yt-dlp JSON metadata briefly so subsequent downloads can reuse
+ * --load-info-json without paying the 4-8s page & JS extraction penalty twice.
+ */
+export function cacheYtDlpInfoJson(targetUrl: string, rawJson: string): void {
+  const cache = getInfoCache();
+  if (cache.size >= MAX_INFO_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey) cache.delete(oldestKey);
+  }
+  cache.set(targetUrl, { rawJson, fetchedAt: Date.now() });
+}
+
+export function getCachedYtDlpInfoJson(targetUrl: string): string | null {
+  const cache = getInfoCache();
+  const entry = cache.get(targetUrl);
+  if (!entry) return null;
+  if (Date.now() - entry.fetchedAt > CACHE_TTL_MS) {
+    cache.delete(targetUrl);
+    return null;
+  }
+  return entry.rawJson;
 }
 
 export async function getCachedOrResolveStreamUrls(

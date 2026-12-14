@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { formatBytes, formatDuration } from "@/lib/format-utils";
 import { ExtractionResult, MediaFormat, PlatformId } from "@/lib/types";
+import { cacheYtDlpInfoJson } from "./stream-cache";
 
 const execFileAsync = promisify(execFile);
 
@@ -18,6 +19,7 @@ interface YtDlpRawFormat {
   filesize_approx?: number;
   url?: string;
   format_note?: string;
+  http_headers?: Record<string, string>;
 }
 
 interface YtDlpJson {
@@ -27,6 +29,7 @@ interface YtDlpJson {
   uploader_id?: string;
   duration?: number;
   thumbnail?: string;
+  http_headers?: Record<string, string>;
   formats?: YtDlpRawFormat[];
 }
 
@@ -54,9 +57,47 @@ function formatQualityLabel(res: number): string {
   return `${res}p`;
 }
 
+const SAFE_UPSTREAM_HEADER_KEYS = new Set([
+  "user-agent",
+  "referer",
+  "origin",
+  "accept",
+  "accept-language",
+]);
+
+const PLATFORM_DEFAULT_REFERER: Partial<Record<PlatformId, string>> = {
+  tiktok: "https://www.tiktok.com/",
+  instagram: "https://www.instagram.com/",
+  reddit: "https://www.reddit.com/",
+  pinterest: "https://www.pinterest.com/",
+  threads: "https://www.threads.net/",
+  dailymotion: "https://www.dailymotion.com/",
+};
+
+function pickSafeHttpHeaders(
+  formatHeaders: Record<string, string> | undefined,
+  rootHeaders: Record<string, string> | undefined,
+  platform: PlatformId
+): Record<string, string> | undefined {
+  const merged = { ...(rootHeaders || {}), ...(formatHeaders || {}) };
+  const safe: Record<string, string> = {};
+  for (const [key, value] of Object.entries(merged)) {
+    const lower = key.toLowerCase();
+    if (SAFE_UPSTREAM_HEADER_KEYS.has(lower) && typeof value === "string" && value) {
+      safe[key] = value;
+    }
+  }
+  const hasReferer = Object.keys(safe).some((k) => k.toLowerCase() === "referer");
+  if (!hasReferer && PLATFORM_DEFAULT_REFERER[platform]) {
+    safe.Referer = PLATFORM_DEFAULT_REFERER[platform]!;
+  }
+  return Object.keys(safe).length > 0 ? safe : undefined;
+}
+
 function normalizeYtDlpFormats(
   rawFormats: YtDlpRawFormat[],
-  platform: PlatformId
+  platform: PlatformId,
+  rootHeaders?: Record<string, string>
 ): {
   formats: MediaFormat[];
   maxResolution: number;
@@ -67,7 +108,10 @@ function normalizeYtDlpFormats(
   for (const f of rawFormats) {
     if (!f.format_id) continue;
     const hasVideo = Boolean(f.vcodec && f.vcodec !== "none");
-    const hasAudio = Boolean(f.acodec && f.acodec !== "none");
+    // Combined progressive streams on Instagram/TikTok/Dailymotion often omit `acodec`,
+    // whereas video-only DASH tracks explicitly report `acodec === "none"`.
+    const isVideoOnly = f.acodec === "none";
+    const hasAudio = !isVideoOnly;
     const resolution =
       f.width && f.height ? Math.min(f.width, f.height) : f.height;
 
@@ -85,7 +129,7 @@ function normalizeYtDlpFormats(
       if (currentScore > existingScore) {
         videoCandidates.set(resolution, { format: f, hasAudio });
       }
-    } else if (!hasVideo && hasAudio) {
+    } else if (!hasVideo && f.acodec && f.acodec !== "none") {
       const score = (f.ext === "m4a" ? 500 : 0) + (f.abr || f.tbr || 0);
       const bestScore = bestAudio
         ? (bestAudio.ext === "m4a" ? 500 : 0) + (bestAudio.abr || bestAudio.tbr || 0)
@@ -104,6 +148,7 @@ function normalizeYtDlpFormats(
     if (!entry) continue;
     const { format, hasAudio } = entry;
     const qualityLabel = formatQualityLabel(height);
+    const shouldAppendAudio = !hasAudio && bestAudio !== null;
 
     const canDirectStream =
       hasAudio &&
@@ -111,18 +156,22 @@ function normalizeYtDlpFormats(
       Boolean(format.url) &&
       /^https?:\/\//i.test(format.url!) &&
       !/\.m3u8(?:$|\?)/i.test(format.url!) &&
-      !format.url!.includes("manifest");
+      !format.url!.includes("manifest") &&
+      !format.url!.includes(".mpd");
 
     results.push({
-      id: hasAudio ? format.format_id! : `${format.format_id!}+bestaudio`,
+      id: shouldAppendAudio ? `${format.format_id!}+bestaudio` : format.format_id!,
       label: `MP4 ${qualityLabel}`,
       quality: qualityLabel,
       ext: "mp4",
       type: "video",
       hasAudio: true,
-      needsMerge: !hasAudio,
+      needsMerge: shouldAppendAudio,
       fileSize: formatBytes(format.filesize || format.filesize_approx),
       directUrl: canDirectStream ? format.url : undefined,
+      httpHeaders: canDirectStream
+        ? pickSafeHttpHeaders(format.http_headers, rootHeaders, platform)
+        : undefined,
     });
   }
 
@@ -212,10 +261,13 @@ export async function extractWithYtDlp(
     );
   }
 
+  cacheYtDlpInfoJson(url, stdout);
+
   const parsed = JSON.parse(stdout) as YtDlpJson;
   const { formats, maxResolution } = normalizeYtDlpFormats(
     parsed.formats || [],
-    platform
+    platform,
+    parsed.http_headers
   );
 
   if (formats.length === 0) {

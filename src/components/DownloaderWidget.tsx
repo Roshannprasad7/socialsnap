@@ -133,6 +133,7 @@ export function DownloaderWidget({
   }
 
   function handleFormatDownload(format: MediaFormat, extraction: ExtractionResult) {
+    if (downloadingId === format.id) return;
     setDownloadingId(format.id);
     const href = buildDownloadHref(format, extraction);
     const link = document.createElement("a");
@@ -144,7 +145,7 @@ export function DownloaderWidget({
 
     setTimeout(() => {
       setDownloadingId((current) => (current === format.id ? null : current));
-    }, 2500);
+    }, 4000);
   }
 
   const placeholder =
@@ -336,8 +337,9 @@ export function DownloaderWidget({
                     <button
                       key={format.id}
                       type="button"
+                      disabled={isBusy}
                       onClick={() => handleFormatDownload(format, result)}
-                      className={`flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-4 py-3 text-left transition-all hover:bg-stone-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:bg-neutral-800 ${resultTheme.cardHover}`}
+                      className={`flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-4 py-3 text-left transition-all hover:bg-stone-50 disabled:cursor-wait disabled:opacity-75 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:bg-neutral-800 ${resultTheme.cardHover}`}
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <span

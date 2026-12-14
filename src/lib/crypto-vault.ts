@@ -56,6 +56,7 @@ export interface DownloadTokenPayload {
   title: string;
   ext?: string;
   directUrl?: string;
+  httpHeaders?: Record<string, string>;
   start?: number;
   end?: number;
   crop?: "vertical" | "blurfit" | "original";

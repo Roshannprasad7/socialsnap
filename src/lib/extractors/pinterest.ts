@@ -87,6 +87,7 @@ export async function extractPinterestMedia(url: string): Promise<ExtractionResu
   }
 
   const html = await pageRes.text();
+  const normalizedHtml = html.replace(/\\\//g, "/");
   const title =
     extractMetaTag(html, "og:title") ||
     extractMetaTag(html, "twitter:title") ||
@@ -98,11 +99,12 @@ export async function extractPinterestMedia(url: string): Promise<ExtractionResu
     extractMetaTag(html, "og:video");
 
   const formats: MediaFormat[] = [];
+  const pinHeaders = { Referer: "https://www.pinterest.com/" };
 
   // 1. Check for GIFs embedded in page or pinimg URLs
   const gifMatches = Array.from(
     new Set(
-      html.match(/https:\/\/i\.pinimg\.com\/(?:originals|\d+x)\/[^"'\s\\]+\.gif/gi) || []
+      normalizedHtml.match(/https:\/\/i\.pinimg\.com\/(?:originals|\d+x)\/[^"'\s\\]+\.gif/gi) || []
     )
   );
   if (gifMatches.length > 0) {
@@ -117,12 +119,19 @@ export async function extractPinterestMedia(url: string): Promise<ExtractionResu
       ext: "gif",
       type: "image",
       directUrl: verifiedGif,
+      httpHeaders: pinHeaders,
     });
   }
 
-  // 2. Check for video stream (.mp4) via HTML or yt-dlp
-  const mp4Match = html.match(/https:\/\/v\d*\.pinimg\.com\/videos\/[^"'\s\\]+\.mp4/i);
-  const videoUrl = ogVideo?.endsWith(".mp4") ? ogVideo : mp4Match?.[0];
+  // 2. Check for video stream (.mp4) via HTML or fallback to yt-dlp for HLS video Pins
+  const mp4Matches = Array.from(
+    new Set(
+      normalizedHtml.match(/https:\/\/v\d*\.pinimg\.com\/videos\/[^"'\s\\]+\.mp4/gi) || []
+    )
+  );
+  const videoUrl = ogVideo?.endsWith(".mp4")
+    ? ogVideo
+    : mp4Matches.find((u) => u.includes("720p") || u.includes("1080p")) || mp4Matches[0];
   if (videoUrl) {
     formats.push({
       id: "pinterest-video",
@@ -132,13 +141,14 @@ export async function extractPinterestMedia(url: string): Promise<ExtractionResu
       type: "video",
       hasAudio: true,
       directUrl: videoUrl,
+      httpHeaders: pinHeaders,
     });
   }
 
   // 3. Extract high-res Pin image (JPG / PNG / WEBP)
   const pinimgCandidates = Array.from(
     new Set(
-      html.match(
+      normalizedHtml.match(
         /https:\/\/i\.pinimg\.com\/(?:originals|736x|564x)\/[^"'\s\\]+\.(?:jpg|jpeg|png|webp)/gi
       ) || []
     )
@@ -164,18 +174,31 @@ export async function extractPinterestMedia(url: string): Promise<ExtractionResu
         ext,
         type: "image",
         directUrl: finalImageUrl,
+        httpHeaders: pinHeaders,
       });
     }
   }
 
-  // Fallback to yt-dlp if this is a video Pin whose mp4 wasn't exposed in raw HTML
-  if (formats.length === 0) {
+  // Run yt-dlp when no formats were found OR when HTML hints at an HLS video Pin without an .mp4 URL
+  const hasVideoHint =
+    !videoUrl &&
+    (/\.m3u8|v\d*\.pinimg\.com\/videos\/|"video_list"/i.test(normalizedHtml) || Boolean(ogVideo));
+  if (formats.length === 0 || hasVideoHint) {
     try {
-      return await extractWithYtDlp(targetUrl, "pinterest");
+      const ytResult = await extractWithYtDlp(targetUrl, "pinterest");
+      if (formats.length === 0) {
+        return ytResult;
+      }
+      const ytVideoFormats = ytResult.formats.filter((f) => f.type === "video");
+      if (ytVideoFormats.length > 0) {
+        formats.unshift(...ytVideoFormats);
+      }
     } catch {
-      throw new Error(
-        "Could not find downloadable images, GIFs, or videos on this Pinterest link."
-      );
+      if (formats.length === 0) {
+        throw new Error(
+          "Could not find downloadable images, GIFs, or videos on this Pinterest link."
+        );
+      }
     }
   }
 
